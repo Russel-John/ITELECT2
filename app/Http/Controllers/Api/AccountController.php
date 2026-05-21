@@ -50,6 +50,19 @@ class AccountController extends Controller
 
     public function update(Request $request, Account $account): JsonResponse
     {
+        $actingAccount = $request->attributes->get('acting_account');
+
+        if (
+            $actingAccount instanceof Account
+            && $actingAccount->role === Account::ROLE_STAFF
+            && $actingAccount->id !== $account->id
+        ) {
+            return ApiResponse::error(
+                'Staff accounts can only update their own account.',
+                Response::HTTP_FORBIDDEN
+            );
+        }
+
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => [
@@ -64,6 +77,15 @@ class AccountController extends Controller
             'role' => ['sometimes', Rule::in(Account::ROLES)],
             'status' => ['sometimes', Rule::in(['active', 'inactive'])],
         ]);
+
+        if ($actingAccount instanceof Account && $actingAccount->role === Account::ROLE_STAFF) {
+            $data = collect($data)->only([
+                'name',
+                'email',
+                'password',
+                'contact_number',
+            ])->all();
+        }
 
         $account->update($data);
 

@@ -92,6 +92,93 @@ class AccountApiTest extends TestCase
         ]);
     }
 
+    public function test_staff_can_update_only_their_own_profile_fields(): void
+    {
+        $staff = Account::create([
+            'name' => 'Staff User',
+            'email' => 'staff@example.com',
+            'password' => 'password123',
+            'role' => Account::ROLE_STAFF,
+            'status' => 'active',
+        ]);
+
+        $this->withToken($this->tokenFor($staff))->putJson("/api/accounts/{$staff->id}", [
+            'name' => 'Updated Staff User',
+            'email' => 'updated-staff@example.com',
+            'password' => 'newpassword123',
+            'contact_number' => '09170000001',
+            'role' => Account::ROLE_ADMIN,
+            'status' => 'inactive',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status_code', 200)
+            ->assertJsonPath('data.name', 'Updated Staff User')
+            ->assertJsonPath('data.email', 'updated-staff@example.com')
+            ->assertJsonPath('data.contact_number', '09170000001')
+            ->assertJsonPath('data.role', Account::ROLE_STAFF)
+            ->assertJsonPath('data.status', 'active');
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $staff->id,
+            'name' => 'Updated Staff User',
+            'email' => 'updated-staff@example.com',
+            'contact_number' => '09170000001',
+            'role' => Account::ROLE_STAFF,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_staff_cannot_update_another_account(): void
+    {
+        $staff = Account::create([
+            'name' => 'Staff User',
+            'email' => 'staff@example.com',
+            'password' => 'password123',
+            'role' => Account::ROLE_STAFF,
+        ]);
+
+        $target = Account::create([
+            'name' => 'Target User',
+            'email' => 'target@example.com',
+            'password' => 'password123',
+            'role' => Account::ROLE_VIEWER,
+        ]);
+
+        $this->withToken($this->tokenFor($staff))->putJson("/api/accounts/{$target->id}", [
+            'name' => 'Should Not Update',
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('status_code', 403)
+            ->assertJsonPath('message', 'Staff accounts can only update their own account.');
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $target->id,
+            'name' => 'Target User',
+        ]);
+    }
+
+    public function test_viewer_cannot_update_even_their_own_account(): void
+    {
+        $viewer = Account::create([
+            'name' => 'Viewer User',
+            'email' => 'viewer@example.com',
+            'password' => 'password123',
+            'role' => Account::ROLE_VIEWER,
+        ]);
+
+        $this->withToken($this->tokenFor($viewer))->putJson("/api/accounts/{$viewer->id}", [
+            'name' => 'Updated Viewer User',
+        ])
+            ->assertForbidden()
+            ->assertJsonPath('status_code', 403)
+            ->assertJsonPath('message', 'This account is not authorized to perform this action.');
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $viewer->id,
+            'name' => 'Viewer User',
+        ]);
+    }
+
     public function test_validation_errors_return_http_status_code_in_json(): void
     {
         $admin = Account::create([

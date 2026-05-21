@@ -20,7 +20,7 @@ Route::middleware('auth.account')->group(function () {
     Route::get('/accounts/{account}', [AccountController::class, 'show'])
         ->middleware('account.role:admin,staff,viewer');
     Route::put('/accounts/{account}', [AccountController::class, 'update'])
-        ->middleware('account.role:admin');
+        ->middleware('account.role:admin,staff');
     Route::delete('/accounts/{account}', [AccountController::class, 'destroy'])
         ->middleware('account.role:admin');
 

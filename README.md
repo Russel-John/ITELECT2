@@ -175,7 +175,8 @@ Permissions:
 | Action | admin | staff | viewer |
 | --- | --- | --- | --- |
 | View accounts | Yes | Yes | Yes |
-| Create/update/delete accounts | Yes | No | No |
+| Create/delete accounts | Yes | No | No |
+| Update accounts | Any account | Own account only | No |
 | View items | Yes | Yes | Yes |
 | Create/update items | Yes | Yes | No |
 | Delete items | Yes | No | No |
@@ -196,7 +197,7 @@ PUT    /accounts/{id}
 DELETE /accounts/{id}
 ```
 
-Only `admin` can create, update, or delete accounts.
+Only `admin` can create or delete accounts. `admin` can update any account. `staff` can update only their own account. `viewer` cannot update accounts.
 
 Create staff account:
 
@@ -225,7 +226,7 @@ Create viewer account:
 }
 ```
 
-Update account:
+Admin update any account:
 
 ```text
 PUT http://127.0.0.1:8000/api/accounts/2
@@ -237,6 +238,34 @@ PUT http://127.0.0.1:8000/api/accounts/2
   "status": "active"
 }
 ```
+
+Staff update own account:
+
+```text
+PUT http://127.0.0.1:8000/api/accounts/2
+```
+
+Use the staff account's own Bearer token. Staff can update only these fields:
+
+```text
+name
+email
+password
+contact_number
+```
+
+Example body:
+
+```json
+{
+  "name": "Updated Staff User",
+  "email": "updated-staff@example.com",
+  "password": "newpassword123",
+  "contact_number": "09170000001"
+}
+```
+
+Staff cannot update another account. Staff also cannot change their own `role` or `status`.
 
 Delete account:
 
@@ -380,6 +409,9 @@ Use this order for testing:
    GET http://127.0.0.1:8000/api/transactions
    ```
 10. Create `staff` and `viewer` accounts using the admin token.
-11. Login as viewer and copy the viewer token.
-12. Use viewer token on `GET /items`; it should work.
-13. Use viewer token on `POST /items`; it should return `403 Forbidden`.
+11. Login as staff and copy the staff token.
+12. Use staff token on `PUT /accounts/{staff_id}`; it should update the staff's own profile.
+13. Use staff token on `PUT /accounts/{viewer_id}`; it should return `403 Forbidden`.
+14. Login as viewer and copy the viewer token.
+15. Use viewer token on `GET /items`; it should work.
+16. Use viewer token on `POST /items`; it should return `403 Forbidden`.
